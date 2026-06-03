@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>R2H STO Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#f5f3ef; --surface:#ffffff; --surface-2:#faf9f7;
+    --ink:#1a1814; --ink-2:#4a4740; --ink-3:#8a8680;
+    --border:#e2ddd8; --border-light:#ede9e4;
+    --people:#2D6A4F; --people-light:#d8eedf; --people-mid:#74c89a;
+    --marketing:#8B4513; --marketing-light:#fde8d8; --marketing-mid:#e8956d;
+    --data:#1a3a6e; --data-light:#dce8f8; --data-mid:#6b9fd4;
+    --finance:#6b3fa0; --finance-light:#eedff8; --finance-mid:#b07fd4;
+    --positive:#2D6A4F; --negative:#b5292e; --neutral:#8a8680;
+    --font-display:'DM Serif Display',serif; --font-body:'DM Sans',sans-serif;
+    --radius:12px; --radius-sm:6px;
+  }
+  body { font-family:var(--font-body); background:var(--bg); color:var(--ink); min-height:100vh; font-size:14px; line-height:1.5; }
+  .shell { display:flex; min-height:100vh; }
+
+  /* ── Sidebar ── */
+  .sidebar { width:240px; flex-shrink:0; background:var(--ink); color:#fff; display:flex; flex-direction:column; position:sticky; top:0; height:100vh; overflow-y:auto; }
+  .sidebar-logo { padding:28px 24px 20px; border-bottom:1px solid rgba(255,255,255,0.1); }
+  .sidebar-logo .wordmark { font-family:var(--font-display); font-size:22px; letter-spacing:-0.02em; color:#fff; }
+  .sidebar-logo .tagline { font-size:11px; color:rgba(255,255,255,0.45); margin-top:2px; letter-spacing:0.08em; text-transform:uppercase; }
+  .sidebar-section { padding:20px 16px 8px; }
+  .sidebar-section-label { font-size:10px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:rgba(255,255,255,0.35); padding:0 8px; margin-bottom:4px; }
+  .nav-item { display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:var(--radius-sm); cursor:pointer; color:rgba(255,255,255,0.65); font-size:13px; font-weight:400; transition:all 0.15s; border:none; background:none; width:100%; text-align:left; }
+  .nav-item:hover { background:rgba(255,255,255,0.08); color:#fff; }
+  .nav-item.active { background:rgba(255,255,255,0.12); color:#fff; font-weight:500; }
+  .nav-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .sidebar-footer { margin-top:auto; padding:16px; border-top:1px solid rgba(255,255,255,0.08); }
+  .period-badge { background:rgba(255,255,255,0.08); border-radius:var(--radius-sm); padding:10px 12px; font-size:12px; color:rgba(255,255,255,0.55); }
+  .period-badge strong { display:block; color:rgba(255,255,255,0.85); font-size:13px; }
+
+  /* ── Main / Topbar ── */
+  .main { flex:1; overflow:hidden; display:flex; flex-direction:column; }
+  .topbar { background:var(--surface); border-bottom:1px solid var(--border); padding:0 32px; height:60px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:20; }
+  .topbar-title { font-family:var(--font-display); font-size:20px; color:var(--ink); letter-spacing:-0.02em; }
+  .topbar-right { display:flex; align-items:center; gap:10px; }
+  .last-updated { font-size:12px; color:var(--ink-3); }
+  .last-updated span { font-weight:500; color:var(--ink-2); }
+
+  /* ── Period selector bar (two rows) ── */
+  .period-bar {
+    background:var(--surface); border-bottom:1px solid var(--border);
+    padding:0 32px 10px; position:sticky; top:60px; z-index:19;
+  }
+  .period-row { display:flex; gap:2px; }
+  .period-row + .period-row { margin-top:4px; }
+
+  /* month buttons — equal width 1/12 each */
+  .mo-btn {
+    flex:1; padding:5px 0; border-radius:4px; border:none; background:none;
+    font-family:var(--font-body); font-size:11.5px; color:var(--ink-3);
+    cursor:pointer; font-weight:500; transition:all 0.15s; text-align:center;
+  }
+  .mo-btn:not(.future):hover { background:var(--bg); color:var(--ink-2); }
+  .mo-btn.active { background:var(--ink); color:#fff; }
+  .mo-btn.future { color:var(--border); cursor:default; }
+
+  /* quarter buttons — span 3 month-widths each, so flex:3 */
+  .qtr-btn {
+    flex:3; padding:4px 0; border-radius:4px; border:none; background:none;
+    font-family:var(--font-body); font-size:11px; color:var(--ink-3);
+    cursor:pointer; font-weight:600; transition:all 0.15s; text-align:center;
+    letter-spacing:0.04em; text-transform:uppercase;
+  }
+  .qtr-btn:not(.future):hover { background:var(--bg); color:var(--ink-2); }
+  .qtr-btn.active { background:var(--ink); color:#fff; }
+  .qtr-btn.future { color:var(--border); cursor:default; }
+  /* highlight months that belong to the active quarter */
+  .mo-btn.qtr-active { background:var(--border-light); color:var(--ink-2); }
+
+  /* ── Content ── */
+  .content { padding:24px 32px 48px; overflow-y:auto; }
+  .view { display:none; }
+  .view.active { display:block; }
+
+  /* ── Overview ── */
+  .overview-header { margin-bottom:20px; }
+  .overview-header h2 { font-family:var(--font-display); font-size:28px; letter-spacing:-0.03em; color:var(--ink); line-height:1.2; }
+  .overview-header p { font-size:14px; color:var(--ink-3); margin-top:4px; }
+  .stat-row { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
+  .stat-card { background:var(--surface); border-radius:var(--radius); padding:20px; border:1px solid var(--border); position:relative; overflow:hidden; }
+  .stat-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+  .stat-card[data-team="people"]::before { background:var(--people); }
+  .stat-card[data-team="marketing"]::before { background:var(--marketing); }
+  .stat-card[data-team="data"]::before { background:var(--data); }
+  .stat-card[data-team="finance"]::before { background:var(--finance); }
+  .stat-team-label { font-size:11px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink-3); margin-bottom:10px; }
+  .stat-value { font-family:var(--font-display); font-size:32px; line-height:1; letter-spacing:-0.03em; color:var(--ink); margin-bottom:4px; }
+  .stat-label { font-size:12px; color:var(--ink-3); }
+  .stat-delta { display:inline-flex; align-items:center; gap:3px; font-size:12px; font-weight:500; margin-top:8px; padding:2px 8px; border-radius:20px; }
+  .stat-delta.up { background:#e6f4ec; color:var(--positive); }
+  .stat-delta.down { background:#fce8e9; color:var(--negative); }
+  .stat-delta.flat { background:var(--border-light); color:var(--neutral); }
+
+  /* ── Overview team cards ── */
+  .team-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .team-card { background:var(--surface); border-radius:var(--radius); border:1px solid var(--border); overflow:hidden; cursor:pointer; transition:box-shadow 0.2s,transform 0.2s; }
+  .team-card:hover { box-shadow:0 4px 16px rgba(0,0,0,0.08); transform:translateY(-1px); }
+  .team-card-header { padding:18px 20px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border-light); }
+  .team-card-name { font-weight:500; font-size:14px; color:var(--ink); }
+  .team-tag { font-size:11px; font-weight:600; padding:3px 10px; border-radius:20px; letter-spacing:0.03em; }
+  .team-card-body { padding:16px 20px; }
+  .kpi-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border-light); }
+  .kpi-row:last-child { border-bottom:none; padding-bottom:0; }
+  .kpi-name { font-size:13px; color:var(--ink-2); }
+  .kpi-right { display:flex; align-items:center; gap:10px; }
+  .kpi-val { font-size:14px; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .kpi-change { font-size:11px; font-weight:500; padding:1px 6px; border-radius:10px; min-width:44px; text-align:center; }
+  .kpi-change.up { background:#e6f4ec; color:var(--positive); }
+  .kpi-change.down { background:#fce8e9; color:var(--negative); }
+  .kpi-change.flat { background:var(--border-light); color:var(--neutral); }
+  .progress-bar { height:4px; background:var(--border-light); border-radius:2px; margin-top:8px; overflow:hidden; }
+  .progress-fill { height:100%; border-radius:2px; transition:width 0.8s cubic-bezier(0.4,0,0.2,1); }
+  .team-card-footer { padding:12px 20px; background:var(--surface-2); border-top:1px solid var(--border-light); display:flex; align-items:center; justify-content:space-between; font-size:12px; color:var(--ink-3); }
+  .view-detail-btn { font-size:12px; font-weight:500; color:var(--ink-2); background:none; border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px 10px; cursor:pointer; transition:all 0.15s; }
+  .view-detail-btn:hover { background:var(--bg); }
+
+  /* ── Team detail header band ── */
+  .team-header-band { border-radius:var(--radius); padding:22px 28px; margin-bottom:20px; color:#fff; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .team-header-band h2 { font-family:var(--font-display); font-size:26px; letter-spacing:-0.02em; margin-bottom:4px; }
+  .team-header-band p { font-size:13px; opacity:0.75; max-width:360px; line-height:1.5; }
+  .band-stats { display:flex; gap:8px; align-items:center; flex-shrink:0; }
+  .band-stat { background:rgba(255,255,255,0.15); border-radius:var(--radius-sm); padding:10px 16px; text-align:center; }
+  .band-stat .bsv { font-family:var(--font-display); font-size:22px; letter-spacing:-0.03em; color:#fff; line-height:1; }
+  .band-stat .bsl { font-size:10px; color:rgba(255,255,255,0.6); text-transform:uppercase; letter-spacing:0.08em; margin-top:3px; }
+  .back-btn { background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.25); color:#fff; border-radius:var(--radius-sm); padding:6px 12px; font-size:12px; font-weight:500; cursor:pointer; font-family:var(--font-body); transition:background 0.15s; white-space:nowrap; }
+  .back-btn:hover { background:rgba(255,255,255,0.25); }
+
+  /* ── Health row ── */
+  .health-row { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px; }
+  .health-item { background:var(--surface); border-radius:var(--radius); border:1px solid var(--border); padding:14px 16px; display:flex; align-items:center; gap:12px; }
+  .health-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+  .health-dot.green { background:var(--positive); }
+  .health-dot.amber { background:#d97706; }
+  .health-dot.red { background:var(--negative); }
+  .health-text { font-size:12px; }
+  .health-text strong { display:block; font-size:13px; color:var(--ink); font-weight:500; }
+  .health-text span { color:var(--ink-3); }
+
+  /* ── KPI detail grid ── */
+  .detail-kpi-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:20px; }
+  .detail-kpi-card { background:var(--surface); border-radius:var(--radius); border:1px solid var(--border); padding:18px 20px; }
+  .dkc-top { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:8px; gap:8px; }
+  .dkc-label { font-size:12px; color:var(--ink-3); font-weight:500; flex:1; }
+  .dkc-owner { font-size:10px; color:var(--ink-3); background:var(--surface-2); border:1px solid var(--border-light); border-radius:20px; padding:2px 8px; white-space:nowrap; flex-shrink:0; }
+  .dkc-val-row { display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:4px; }
+  .dkc-value { font-family:var(--font-display); font-size:30px; letter-spacing:-0.03em; color:var(--ink); line-height:1; }
+  .dkc-change { font-size:11px; font-weight:600; padding:2px 8px; border-radius:10px; margin-bottom:2px; }
+  .dkc-change.up { background:#e6f4ec; color:var(--positive); }
+  .dkc-change.down { background:#fce8e9; color:var(--negative); }
+  .dkc-change.flat { background:var(--border-light); color:var(--neutral); }
+  .dkc-target { font-size:11px; color:var(--ink-3); margin-bottom:8px; }
+  .dkc-target strong { color:var(--ink-2); }
+  .tl-track { position:relative; height:5px; background:var(--border-light); border-radius:3px; margin-bottom:4px; }
+  .tl-fill { height:100%; border-radius:3px; }
+  .tl-marker { position:absolute; top:-3px; width:2px; height:11px; background:var(--ink-2); border-radius:1px; transform:translateX(-50%); }
+  .tl-marker-label { position:absolute; top:-16px; font-size:9px; color:var(--ink-3); transform:translateX(-50%); white-space:nowrap; }
+  .dkc-ytd { display:flex; align-items:center; justify-content:space-between; padding:8px 0 6px; border-top:1px solid var(--border-light); margin-top:8px; }
+  .dkc-ytd-lbl { font-size:10px; font-weight:600; letter-spacing:0.07em; text-transform:uppercase; color:var(--ink-3); }
+  .dkc-ytd-right { display:flex; align-items:center; gap:6px; }
+  .dkc-ytd-val { font-size:12px; font-weight:600; color:var(--ink-2); }
+  .pace-badge { font-size:10px; font-weight:600; padding:1px 7px; border-radius:10px; }
+  .pace-badge.ok { background:#e6f4ec; color:var(--positive); }
+  .pace-badge.warn { background:#fef3c7; color:#92400e; }
+  .pace-badge.risk { background:#fce8e9; color:var(--negative); }
+  .dkc-notes { margin-top:6px; }
+  .dkc-toggle { font-size:11px; color:var(--ink-3); background:none; border:none; font-family:var(--font-body); cursor:pointer; padding:0; text-decoration:underline; text-underline-offset:2px; }
+  .dkc-next { margin-top:6px; padding:7px 10px; background:#e8f5ee; border-left:3px solid var(--positive); border-radius:0 var(--radius-sm) var(--radius-sm) 0; font-size:11px; color:#14532d; display:none; line-height:1.5; }
+  .dkc-next.visible { display:block; }
+  .dkc-blocker { margin-top:6px; padding:7px 10px; background:#fce8e9; border-left:3px solid var(--negative); border-radius:0 var(--radius-sm) var(--radius-sm) 0; font-size:11px; color:#7f1d1d; display:none; line-height:1.5; }
+  .dkc-blocker.visible { display:block; }
+
+  /* ── Charts row ── */
+  .charts-row { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:20px; }
+  .chart-card { background:var(--surface); border-radius:var(--radius); border:1px solid var(--border); padding:20px; }
+  .chart-card h3 { font-size:13px; font-weight:500; color:var(--ink); margin-bottom:14px; }
+  .chart-wrap { position:relative; height:160px; }
+
+  /* ── Context row ── */
+  .context-row { display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:24px; }
+  .notes-card { background:var(--surface); border-radius:var(--radius); border:1px solid var(--border); padding:20px; }
+  .notes-card h3 { font-size:13px; font-weight:500; color:var(--ink); margin-bottom:14px; }
+  .note-entry { padding:10px 0; border-bottom:1px solid var(--border-light); }
+  .note-entry:last-child { border-bottom:none; padding-bottom:0; }
+  .note-meta { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+  .note-date { font-size:10px; font-weight:600; letter-spacing:0.07em; text-transform:uppercase; color:var(--ink-3); }
+  .note-tag { font-size:9.5px; font-weight:700; padding:2px 7px; border-radius:4px; text-transform:uppercase; letter-spacing:0.05em; }
+  .note-tag.update { background:var(--data-light); color:var(--data); }
+  .note-tag.win { background:var(--people-light); color:var(--people); }
+  .note-tag.blocker { background:#fce8e9; color:var(--negative); }
+  .note-body { font-size:12.5px; color:var(--ink-2); line-height:1.55; }
+  .action-card { background:var(--surface); border-radius:var(--radius); border:1px solid var(--border); padding:20px; }
+  .action-card h3 { font-size:13px; font-weight:500; color:var(--ink); margin-bottom:14px; }
+  .action-item { display:flex; align-items:flex-start; gap:10px; padding:8px 0; border-bottom:1px solid var(--border-light); }
+  .action-item:last-child { border-bottom:none; padding-bottom:0; }
+  .action-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; margin-top:4px; }
+  .action-dot.risk { background:var(--negative); }
+  .action-dot.warn { background:#d97706; }
+  .action-dot.ok { background:var(--positive); }
+  .action-text { font-size:12.5px; color:var(--ink-2); line-height:1.5; }
+  .action-meta { font-size:11px; color:var(--ink-3); margin-top:2px; }
+
+  /* ── Animations ── */
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)} }
+  .view.active .stat-card,.view.active .team-card,.view.active .detail-kpi-card,.view.active .chart-card,.view.active .health-item { animation:fadeUp 0.35s ease both; }
+  .view.active .stat-card:nth-child(1){animation-delay:0.03s}.view.active .stat-card:nth-child(2){animation-delay:0.07s}
+  .view.active .stat-card:nth-child(3){animation-delay:0.11s}.view.active .stat-card:nth-child(4){animation-delay:0.15s}
+  .view.active .team-card:nth-child(1){animation-delay:0.10s}.view.active .team-card:nth-child(2){animation-delay:0.15s}
+  .view.active .team-card:nth-child(3){animation-delay:0.20s}.view.active .team-card:nth-child(4){animation-delay:0.25s}
+
+  @media(max-width:900px){
+    .sidebar{width:200px} .stat-row{grid-template-columns:1fr 1fr} .team-grid{grid-template-columns:1fr}
+    .detail-kpi-grid{grid-template-columns:1fr 1fr} .charts-row{grid-template-columns:1fr}
+    .context-row{grid-template-columns:1fr} .health-row{grid-template-columns:1fr 1fr} .band-stats{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ══ SIDEBAR ══ -->
+<nav class="sidebar" aria-label="Team navigation">
+  <div class="sidebar-logo">
+    <div class="wordmark">R2H</div>
+    <div class="tagline">STO · KPI Dashboard</div>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">Overview</div>
+    <button class="nav-item active" data-view="overview" onclick="navigate('overview',this)">
+      <span style="font-size:15px">⊞</span> All Teams
+    </button>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">Teams</div>
+    <button class="nav-item" data-view="people" onclick="navigate('people',this)">
+      <span class="nav-dot" style="background:var(--people-mid)"></span> People Operations
+    </button>
+    <button class="nav-item" data-view="marketing" onclick="navigate('marketing',this)">
+      <span class="nav-dot" style="background:var(--marketing-mid)"></span> Marketing & Comms
+    </button>
+    <button class="nav-item" data-view="dataops" onclick="navigate('dataops',this)">
+      <span class="nav-dot" style="background:var(--data-mid)"></span> Data & Operations
+    </button>
+    <button class="nav-item" data-view="finance" onclick="navigate('finance',this)">
+      <span class="nav-dot" style="background:var(--finance-mid)"></span> Finance & Billing
+    </button>
+  </div>
+  <div class="sidebar-footer">
+    <div class="period-badge">
+      <strong id="sb-period">May 2025</strong>
+      Reporting period
+    </div>
+  </div>
+</nav>
+
+<!-- ══ MAIN ══ -->
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-title" id="topbar-title">STO Dashboard</div>
+    <div class="topbar-right">
+      <div class="last-updated">Updated <span>July 1, 2026</span></div>
+    </div>
+  </header>
+
+  <!-- Period selector: month row + quarter row -->
+  <div class="period-bar">
+    <div class="period-row" id="month-row">
+      <button class="mo-btn" data-mo="0">Jan</button>
+      <button class="mo-btn" data-mo="1">Feb</button>
+      <button class="mo-btn" data-mo="2">Mar</button>
+      <button class="mo-btn" data-mo="3">Apr</button>
+      <button class="mo-btn" data-mo="4">May</button>
+      <button class="mo-btn active" data-mo="5">Jun</button>
+      <button class="mo-btn future" data-mo="6" disabled>Jul</button>
+      <button class="mo-btn future" data-mo="7" disabled>Aug</button>
+      <button class="mo-btn future" data-mo="8" disabled>Sep</button>
+      <button class="mo-btn future" data-mo="9" disabled>Oct</button>
+      <button class="mo-btn future" data-mo="10" disabled>Nov</button>
+      <button class="mo-btn future" data-mo="11" disabled>Dec</button>
+    </div>
+    <div class="period-row" id="qtr-row">
+      <button class="qtr-btn" data-qtr="1">Q1</button>
+      <button class="qtr-btn" data-qtr="2">Q2</button>
+      <button class="qtr-btn future" data-qtr="3" disabled>Q3</button>
+      <button class="qtr-btn future" data-qtr="4" disabled>Q4</button>
+    </div>
+  </div>
+
+  <div class="content">
+
+<!-- ══════════════════ OVERVIEW ══════════════════ -->
+<section class="view active" id="view-overview">
+  <div class="overview-header">
+    <h2>Strategy, Talent & Operations</h2>
+    <p id="ov-subtitle">Monthly KPI snapshot across all STO functions — June 2026</p>
+  </div>
+  <div class="stat-row">
+    <div class="stat-card" data-team="people">
+      <div class="stat-team-label">People Ops</div>
+      <div class="stat-value" id="ov-people-val">94%</div>
+      <div class="stat-label">Staff retention rate</div>
+      <div class="stat-delta up" id="ov-people-delta">↑ +2% vs Apr</div>
+    </div>
+    <div class="stat-card" data-team="marketing">
+      <div class="stat-team-label">Marketing & Comms</div>
+      <div class="stat-value" id="ov-mkt-val">3.2k</div>
+      <div class="stat-label">Social reach (mo.)</div>
+      <div class="stat-delta up" id="ov-mkt-delta">↑ +18% vs Apr</div>
+    </div>
+    <div class="stat-card" data-team="data">
+      <div class="stat-team-label">Data & Operations</div>
+      <div class="stat-value" id="ov-data-val">98.5%</div>
+      <div class="stat-label">Data accuracy rate</div>
+      <div class="stat-delta flat" id="ov-data-delta">→ Stable</div>
+    </div>
+    <div class="stat-card" data-team="finance">
+      <div class="stat-team-label">Finance & Billing</div>
+      <div class="stat-value" id="ov-fin-val">87%</div>
+      <div class="stat-label">Budget utilization</div>
+      <div class="stat-delta down" id="ov-fin-delta">↓ -3% vs Apr</div>
+    </div>
+  </div>
+  <div class="team-grid">
+    <div class="team-card" onclick="navigate('people',document.querySelector('[data-view=people]'))">
+      <div class="team-card-header"><div class="team-card-name">People Operations</div><span class="team-tag" style="background:var(--people-light);color:var(--people)">On Track</span></div>
+      <div class="team-card-body">
+        <div class="kpi-row"><span class="kpi-name">Staff retention rate</span><div class="kpi-right"><span class="kpi-val" data-key="people-retention">94%</span><span class="kpi-change up">↑ +2%</span></div></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:94%;background:var(--people)"></div></div>
+        <div class="kpi-row" style="margin-top:8px"><span class="kpi-name">Time to fill (avg. days)</span><div class="kpi-right"><span class="kpi-val" data-key="people-ttf">28d</span><span class="kpi-change up">↑ -4d</span></div></div>
+        <div class="kpi-row"><span class="kpi-name">Training completion</span><div class="kpi-right"><span class="kpi-val" data-key="people-training">88%</span><span class="kpi-change flat">→ Stable</span></div></div>
+        <div class="kpi-row"><span class="kpi-name">Open headcount</span><div class="kpi-right"><span class="kpi-val" data-key="people-headcount">3</span><span class="kpi-change down">↓ +1</span></div></div>
+      </div>
+      <div class="team-card-footer"><span>4 of 5 KPIs on target</span><button class="view-detail-btn" onclick="event.stopPropagation();navigate('people',document.querySelector('[data-view=people]'))">View detail →</button></div>
+    </div>
+    <div class="team-card" onclick="navigate('marketing',document.querySelector('[data-view=marketing]'))">
+      <div class="team-card-header"><div class="team-card-name">Marketing & Communications</div><span class="team-tag" style="background:var(--marketing-light);color:var(--marketing)">On Track</span></div>
+      <div class="team-card-body">
+        <div class="kpi-row"><span class="kpi-name">Monthly social reach</span><div class="kpi-right"><span class="kpi-val" data-key="mkt-reach">3,200</span><span class="kpi-change up">↑ +18%</span></div></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:80%;background:var(--marketing)"></div></div>
+        <div class="kpi-row" style="margin-top:8px"><span class="kpi-name">Newsletter open rate</span><div class="kpi-right"><span class="kpi-val" data-key="mkt-open">41%</span><span class="kpi-change up">↑ +5%</span></div></div>
+        <div class="kpi-row"><span class="kpi-name">Press mentions</span><div class="kpi-right"><span class="kpi-val" data-key="mkt-press">7</span><span class="kpi-change flat">→ Same</span></div></div>
+        <div class="kpi-row"><span class="kpi-name">Content pieces published</span><div class="kpi-right"><span class="kpi-val" data-key="mkt-content">12</span><span class="kpi-change up">↑ +3</span></div></div>
+      </div>
+      <div class="team-card-footer"><span>5 of 5 KPIs on target</span><button class="view-detail-btn" onclick="event.stopPropagation();navigate('marketing',document.querySelector('[data-view=marketing]'))">View detail →</button></div>
+    </div>
+    <div class="team-card" onclick="navigate('dataops',document.querySelector('[data-view=dataops]'))">
+      <div class="team-card-header"><div class="team-card-name">Data & Operations</div><span class="team-tag" style="background:var(--data-light);color:var(--data)">On Track</span></div>
+      <div class="team-card-body">
+        <div class="kpi-row"><span class="kpi-name">Data accuracy rate</span><div class="kpi-right"><span class="kpi-val" data-key="data-accuracy">98.5%</span><span class="kpi-change flat">→ Stable</span></div></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:98.5%;background:var(--data)"></div></div>
+        <div class="kpi-row" style="margin-top:8px"><span class="kpi-name">Process SLAs met</span><div class="kpi-right"><span class="kpi-val" data-key="data-sla">96%</span><span class="kpi-change up">↑ +2%</span></div></div>
+        <div class="kpi-row"><span class="kpi-name">Report delivery on time</span><div class="kpi-right"><span class="kpi-val" data-key="data-reports">100%</span><span class="kpi-change up">↑ Perfect</span></div></div>
+        <div class="kpi-row"><span class="kpi-name">Open data tickets</span><div class="kpi-right"><span class="kpi-val" data-key="data-tickets">4</span><span class="kpi-change down">↓ +2</span></div></div>
+      </div>
+      <div class="team-card-footer"><span>3 of 4 KPIs on target</span><button class="view-detail-btn" onclick="event.stopPropagation();navigate('dataops',document.querySelector('[data-view=dataops]'))">View detail →</button></div>
+    </div>
+    <div class="team-card" onclick="navigate('finance',document.querySelector('[data-view=finance]'))">
+      <div class="team-card-header"><div class="team-card-name">Finance & Billing</div><span class="team-tag" style="background:#fff3cd;color:#856404">Watch</span></div>
+      <div class="team-card-body">
+        <div class="kpi-row"><span class="kpi-name">Budget utilization</span><div class="kpi-right"><span class="kpi-val" data-key="fin-budget">87%</span><span class="kpi-change down">↓ -3%</span></div></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:87%;background:var(--finance)"></div></div>
+        <div class="kpi-row" style="margin-top:8px"><span class="kpi-name">Invoices processed on time</span><div class="kpi-right"><span class="kpi-val" data-key="fin-invoices">91%</span><span class="kpi-change flat">→ Same</span></div></div>
+        <div class="kpi-row"><span class="kpi-name">Outstanding receivables</span><div class="kpi-right"><span class="kpi-val" data-key="fin-recv">$12k</span><span class="kpi-change down">↓ +$2k</span></div></div>
+        <div class="kpi-row"><span class="kpi-name">Grant reporting compliance</span><div class="kpi-right"><span class="kpi-val" data-key="fin-grants">100%</span><span class="kpi-change up">↑ On track</span></div></div>
+      </div>
+      <div class="team-card-footer"><span>3 of 5 KPIs on target</span><button class="view-detail-btn" onclick="event.stopPropagation();navigate('finance',document.querySelector('[data-view=finance]'))">View detail →</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ PEOPLE OPS ══════════════════ -->
+<section class="view" id="view-people">
+  <div class="team-header-band" style="background:var(--people)">
+    <div><h2>People Operations</h2><p>Tracking talent health, workforce development, and organizational capacity across R2H.</p></div>
+    <div class="band-stats">
+      <div class="band-stat"><div class="bsv" id="p-hl-ret">94%</div><div class="bsl">Retention</div></div>
+      <div class="band-stat"><div class="bsv">4 / 5</div><div class="bsl">On target</div></div>
+      <div class="band-stat"><div class="bsv" id="p-hl-enps">+42</div><div class="bsl">eNPS</div></div>
+      <button class="back-btn" onclick="navigate('overview',document.querySelector('[data-view=overview]'))">← Overview</button>
+    </div>
+  </div>
+  <div class="health-row">
+    <div class="health-item"><div class="health-dot green"></div><div class="health-text"><strong>Retention</strong><span>94% — target ≥ 90%</span></div></div>
+    <div class="health-item"><div class="health-dot green"></div><div class="health-text"><strong>Time to fill</strong><span>28d — target ≤ 35d</span></div></div>
+    <div class="health-item"><div class="health-dot amber"></div><div class="health-text"><strong>Headcount</strong><span>3 open — target ≤ 2</span></div></div>
+    <div class="health-item"><div class="health-dot green"></div><div class="health-text"><strong>Training</strong><span>88% — target ≥ 85%</span></div></div>
+  </div>
+  <div class="detail-kpi-grid">
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Staff Retention Rate</div><div class="dkc-owner">Owner: Jordan M.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="p-retention">94%</div><span class="dkc-change up">↑ +2%</span></div>
+      <div class="dkc-target">Target: <strong>≥ 90%</strong> · Prior: 92%</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:94%;background:var(--people)"></div><div class="tl-marker" style="left:90%"><div class="tl-marker-label">Target 90%</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">91.8%</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Conduct Q2 stay interviews for at-risk staff by June 15.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Average Time to Fill</div><div class="dkc-owner">Owner: Jordan M.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="p-ttf">28d</div><span class="dkc-change up">↑ -4d</span></div>
+      <div class="dkc-target">Target: <strong>≤ 35 days</strong> · Prior: 32d</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:62%;background:var(--people)"></div><div class="tl-marker" style="left:78%"><div class="tl-marker-label">Target 35d</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">31.4d</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Finalize structured interview kit for Programs role by June 10.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Training Completion Rate</div><div class="dkc-owner">Owner: Sam R.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="p-training">88%</div><span class="dkc-change flat">→ Stable</span></div>
+      <div class="dkc-target">Target: <strong>≥ 85%</strong> · Prior: 88%</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:88%;background:var(--people)"></div><div class="tl-marker" style="left:85%"><div class="tl-marker-label">Target 85%</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">86.4%</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Send reminder to 3 outstanding staff; deadline June 30.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Open Headcount</div><div class="dkc-owner">Owner: Jordan M.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="p-headcount">3</div><span class="dkc-change down">↓ +1</span></div>
+      <div class="dkc-target">Target: <strong>≤ 2 open roles</strong> · Prior: 2</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:60%;background:#d97706"></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg Open</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">1.8</span><span class="pace-badge warn">Watch</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-blocker">Blocker: New Programs Support role posted May 28 — no candidates in pipeline yet.</div><div class="dkc-next">Next step: Post to two additional job boards by June 5.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Employee NPS (eNPS)</div><div class="dkc-owner">Owner: Sam R.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="p-enps">+42</div><span class="dkc-change up">↑ +7</span></div>
+      <div class="dkc-target">Target: <strong>≥ +30</strong> · Prior: +35</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:84%;background:var(--people)"></div><div class="tl-marker" style="left:60%"><div class="tl-marker-label">Target +30</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">+36</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Share eNPS results with leadership by June 12.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Onboarding Completion (30d)</div><div class="dkc-owner">Owner: Sam R.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="p-onboard">100%</div><span class="dkc-change flat">→ N/A</span></div>
+      <div class="dkc-target">Target: <strong>100%</strong> · No new hires this month</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:100%;background:var(--people)"></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Rate</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">100%</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Update onboarding checklist to reflect new HRIS fields.</div></div>
+    </div>
+  </div>
+  <div class="charts-row">
+    <div class="chart-card"><h3 id="p-ch1-title">Retention — 5-month trend</h3><div class="chart-wrap"><canvas id="ch-p-retention"></canvas></div></div>
+    <div class="chart-card"><h3 id="p-ch2-title">Time to fill — 5-month trend</h3><div class="chart-wrap"><canvas id="ch-p-ttf"></canvas></div></div>
+    <div class="chart-card"><h3 id="p-ch3-title">eNPS — 5-month trend</h3><div class="chart-wrap"><canvas id="ch-p-enps"></canvas></div></div>
+  </div>
+  <div class="context-row">
+    <div class="notes-card"><h3>Team notes &amp; updates</h3>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">May 2025</span><span class="note-tag update">Update</span></div><div class="note-body">One new open role in Programs support added May 28. Active recruiting underway. eNPS hit 12-month high following team offsite.</div></div>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">May 2025</span><span class="note-tag win">Win</span></div><div class="note-body">Completed Q2 performance review cycle — 100% participation. Satisfaction scores trending up across all departments.</div></div>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">Apr 2025</span><span class="note-tag update">Update</span></div><div class="note-body">New onboarding checklist launched — reduced average ramp time by approximately one week.</div></div>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">Mar 2025</span><span class="note-tag blocker">Blocker</span></div><div class="note-body">Two offer rejections in Q1 due to compensation. Comp benchmarking study initiated — results expected by end of Q2.</div></div>
+    </div>
+    <div class="action-card"><h3>Open action items</h3>
+      <div class="action-item"><div class="action-dot warn"></div><div><div class="action-text">Post Programs Support role to 2 additional job boards</div><div class="action-meta">Jordan M. · Due June 5</div></div></div>
+      <div class="action-item"><div class="action-dot ok"></div><div><div class="action-text">Send training completion reminders to 3 outstanding staff</div><div class="action-meta">Sam R. · Due June 10</div></div></div>
+      <div class="action-item"><div class="action-dot ok"></div><div><div class="action-text">Schedule Q2 stay interviews for at-risk staff</div><div class="action-meta">Jordan M. · Due June 15</div></div></div>
+      <div class="action-item"><div class="action-dot ok"></div><div><div class="action-text">Share eNPS results deck with leadership</div><div class="action-meta">Sam R. · Due June 12</div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ MARKETING ══════════════════ -->
+<section class="view" id="view-marketing">
+  <div class="team-header-band" style="background:var(--marketing)">
+    <div><h2>Marketing & Communications</h2><p>Brand visibility, audience growth, and content effectiveness for R2H's external presence.</p></div>
+    <div class="band-stats">
+      <div class="band-stat"><div class="bsv" id="m-hl-reach">3.2k</div><div class="bsl">Reach</div></div>
+      <div class="band-stat"><div class="bsv">5 / 5</div><div class="bsl">On target</div></div>
+      <div class="band-stat"><div class="bsv" id="m-hl-open">41%</div><div class="bsl">Open rate</div></div>
+      <button class="back-btn" onclick="navigate('overview',document.querySelector('[data-view=overview]'))">← Overview</button>
+    </div>
+  </div>
+  <div class="health-row">
+    <div class="health-item"><div class="health-dot green"></div><div class="health-text"><strong>Social reach</strong><span>3,200 — target ≥ 3,000</span></div></div>
+    <div class="health-item"><div class="health-dot green"></div><div class="health-text"><strong>Newsletter</strong><span>41% — target ≥ 35%</span></div></div>
+    <div class="health-item"><div class="health-dot green"></div><div class="health-text"><strong>Content output</strong><span>12 — target ≥ 8</span></div></div>
+    <div class="health-item"><div class="health-dot amber"></div><div class="health-text"><strong>Press mentions</strong><span>7 — target ≥ 10</span></div></div>
+  </div>
+  <div class="detail-kpi-grid">
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Monthly Social Reach</div><div class="dkc-owner">Owner: Priya K.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="m-reach">3,200</div><span class="dkc-change up">↑ +18%</span></div>
+      <div class="dkc-target">Target: <strong>≥ 3,000</strong> · Prior: 2,712</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:80%;background:var(--marketing)"></div><div class="tl-marker" style="left:75%"><div class="tl-marker-label">Target 3k</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">2,442</span><span class="pace-badge warn">Near target</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Replicate LinkedIn campaign format for June — brief team by June 3.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Newsletter Open Rate</div><div class="dkc-owner">Owner: Priya K.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="m-open">41%</div><span class="dkc-change up">↑ +5%</span></div>
+      <div class="dkc-target">Target: <strong>≥ 35%</strong> · Prior: 36%</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:82%;background:var(--marketing)"></div><div class="tl-marker" style="left:70%"><div class="tl-marker-label">Target 35%</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">36.8%</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: A/B test subject line format for June issue.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Content Pieces Published</div><div class="dkc-owner">Owner: Marcus T.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="m-content">12</div><span class="dkc-change up">↑ +3</span></div>
+      <div class="dkc-target">Target: <strong>≥ 8 / month</strong> · Prior: 9</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:100%;background:var(--marketing)"></div><div class="tl-marker" style="left:67%"><div class="tl-marker-label">Target 8</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Total</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">48 pieces</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Finalize June content calendar and assign pieces by June 4.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Press &amp; Media Mentions</div><div class="dkc-owner">Owner: Marcus T.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="m-press">7</div><span class="dkc-change flat">→ Same</span></div>
+      <div class="dkc-target">Target: <strong>≥ 10 / month</strong> · Prior: 7</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:70%;background:#d97706"></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Total</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">29 mentions</span><span class="pace-badge warn">Below pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-blocker">Blocker: Media outreach campaign paused in April — limited pipeline of story angles.</div><div class="dkc-next">Next step: Launch June media outreach to 15 targeted journalists by June 7.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Website Unique Visitors</div><div class="dkc-owner">Owner: Priya K.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="m-web">1,840</div><span class="dkc-change up">↑ +14%</span></div>
+      <div class="dkc-target">Target: <strong>≥ 1,500</strong> · Prior: 1,610</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:92%;background:var(--marketing)"></div><div class="tl-marker" style="left:75%"><div class="tl-marker-label">Target 1.5k</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg / mo.</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">1,628</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Review top landing pages and update CTAs for conversion.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Email List Growth</div><div class="dkc-owner">Owner: Priya K.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="m-email">+87</div><span class="dkc-change up">↑ +26</span></div>
+      <div class="dkc-target">Target: <strong>+50 / month</strong> · Prior: +61</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:100%;background:var(--marketing)"></div><div class="tl-marker" style="left:57%"><div class="tl-marker-label">Target +50</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Total Growth</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">+318</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Add sign-up prompt to new event registration page.</div></div>
+    </div>
+  </div>
+  <div class="charts-row">
+    <div class="chart-card"><h3 id="m-ch1-title">Social reach — 5-month trend</h3><div class="chart-wrap"><canvas id="ch-m-reach"></canvas></div></div>
+    <div class="chart-card"><h3 id="m-ch2-title">Newsletter open rate — 5-month trend</h3><div class="chart-wrap"><canvas id="ch-m-open"></canvas></div></div>
+    <div class="chart-card"><h3 id="m-ch3-title">Content published — 5-month trend</h3><div class="chart-wrap"><canvas id="ch-m-content"></canvas></div></div>
+  </div>
+  <div class="context-row">
+    <div class="notes-card"><h3>Team notes &amp; updates</h3>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">May 2025</span><span class="note-tag win">Win</span></div><div class="note-body">LinkedIn campaign significantly outperformed projections — reach up 18%. Identified reusable format for recurring campaigns.</div></div>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">May 2025</span><span class="note-tag update">Update</span></div><div class="note-body">Press mention target still lagging. Dedicated media outreach campaign planned for June with 15 targeted journalist contacts.</div></div>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">Apr 2025</span><span class="note-tag win">Win</span></div><div class="note-body">Relaunched newsletter with new visual template — open rates jumped 5 percentage points in first send.</div></div>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">Mar 2025</span><span class="note-tag win">Win</span></div><div class="note-body">2025 Impact Brief published — highest download count of any piece this fiscal year. Drove 200+ new website sessions.</div></div>
+    </div>
+    <div class="action-card"><h3>Open action items</h3>
+      <div class="action-item"><div class="action-dot warn"></div><div><div class="action-text">Launch June media outreach to 15 journalists</div><div class="action-meta">Marcus T. · Due June 7</div></div></div>
+      <div class="action-item"><div class="action-dot ok"></div><div><div class="action-text">Brief team on LinkedIn campaign replication</div><div class="action-meta">Priya K. · Due June 3</div></div></div>
+      <div class="action-item"><div class="action-dot ok"></div><div><div class="action-text">Finalize June content calendar</div><div class="action-meta">Marcus T. · Due June 4</div></div></div>
+      <div class="action-item"><div class="action-dot ok"></div><div><div class="action-text">A/B test June newsletter subject line</div><div class="action-meta">Priya K. · Due June 9</div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ DATA & OPS ══════════════════ -->
+<section class="view" id="view-dataops">
+  <div class="team-header-band" style="background:var(--data)">
+    <div><h2>Data & Operations</h2><p>Data integrity, process efficiency, and operational health across R2H systems.</p></div>
+    <div class="band-stats">
+      <div class="band-stat"><div class="bsv" id="d-hl-acc">98.5%</div><div class="bsl">Accuracy</div></div>
+      <div class="band-stat"><div class="bsv">3 / 5</div><div class="bsl">On target</div></div>
+      <div class="band-stat"><div class="bsv" id="d-hl-tix">4</div><div class="bsl">Open tickets</div></div>
+      <button class="back-btn" onclick="navigate('overview',document.querySelector('[data-view=overview]'))">← Overview</button>
+    </div>
+  </div>
+  <div class="health-row">
+    <div class="health-item"><div class="health-dot green"></div><div class="health-text"><strong>Data accuracy</strong><span>98.5% — target ≥ 97%</span></div></div>
+    <div class="health-item"><div class="health-dot green"></div><div class="health-text"><strong>SLA compliance</strong><span>96% — target ≥ 95%</span></div></div>
+    <div class="health-item"><div class="health-dot amber"></div><div class="health-text"><strong>Open tickets</strong><span>4 — target ≤ 2</span></div></div>
+    <div class="health-item"><div class="health-dot green"></div><div class="health-text"><strong>Automation</strong><span>62% — target ≥ 60%</span></div></div>
+  </div>
+  <div class="detail-kpi-grid">
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Data Accuracy Rate</div><div class="dkc-owner">Owner: Alex C.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="d-accuracy">98.5%</div><span class="dkc-change flat">→ Stable</span></div>
+      <div class="dkc-target">Target: <strong>≥ 97%</strong> · Prior: 98.5%</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:98.5%;background:var(--data)"></div><div class="tl-marker" style="left:97%"><div class="tl-marker-label">Target 97%</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">98.2%</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Complete Q2 data audit by June 20.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Process SLAs Met</div><div class="dkc-owner">Owner: Alex C.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="d-sla">96%</div><span class="dkc-change up">↑ +2%</span></div>
+      <div class="dkc-target">Target: <strong>≥ 95%</strong> · Prior: 94%</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:96%;background:var(--data)"></div><div class="tl-marker" style="left:95%"><div class="tl-marker-label">Target 95%</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">94.6%</span><span class="pace-badge warn">Near target</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Review the 4% miss — identify which processes caused delays.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Report Delivery On Time</div><div class="dkc-owner">Owner: Nadia B.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="d-reports">100%</div><span class="dkc-change up">↑ +4%</span></div>
+      <div class="dkc-target">Target: <strong>100%</strong> · Prior: 96%</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:100%;background:var(--data)"></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Rate</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">97.2%</span><span class="pace-badge warn">Near target</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Document new pre-submission checklist to sustain 100%.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Open Data Tickets</div><div class="dkc-owner">Owner: Alex C.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="d-tickets">4</div><span class="dkc-change down">↓ +2</span></div>
+      <div class="dkc-target">Target: <strong>≤ 2 open</strong> · Prior: 2</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:50%;background:#d97706"></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg Open</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">1.8</span><span class="pace-badge warn">Watch</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-blocker">Blocker: 2 legacy tickets re-opened due to upstream Salesforce data changes.</div><div class="dkc-next">Next step: Resolve by June 14; escalate to Salesforce admin if unresolved by June 8.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">System Uptime</div><div class="dkc-owner">Owner: Nadia B.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="d-uptime">99.9%</div><span class="dkc-change up">↑ +0.1%</span></div>
+      <div class="dkc-target">Target: <strong>≥ 99.5%</strong> · Prior: 99.8%</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:99.9%;background:var(--data)"></div><div class="tl-marker" style="left:99.5%"><div class="tl-marker-label">99.5%</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">99.7%</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Schedule Q3 infrastructure review with IT.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Automation Rate</div><div class="dkc-owner">Owner: Nadia B.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="d-auto">62%</div><span class="dkc-change up">↑ +4%</span></div>
+      <div class="dkc-target">Target: <strong>≥ 60%</strong> · Prior: 58%</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:62%;background:var(--data)"></div><div class="tl-marker" style="left:60%"><div class="tl-marker-label">Target 60%</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">57.4%</span><span class="pace-badge warn">Near target</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Map 3 remaining manual processes for Q3 automation sprint.</div></div>
+    </div>
+  </div>
+  <div class="charts-row">
+    <div class="chart-card"><h3 id="d-ch1-title">Data accuracy — 5-month trend</h3><div class="chart-wrap"><canvas id="ch-d-accuracy"></canvas></div></div>
+    <div class="chart-card"><h3 id="d-ch2-title">SLA compliance — 5-month trend</h3><div class="chart-wrap"><canvas id="ch-d-sla"></canvas></div></div>
+    <div class="chart-card"><h3 id="d-ch3-title">Open tickets — 5-month trend</h3><div class="chart-wrap"><canvas id="ch-d-tickets"></canvas></div></div>
+  </div>
+  <div class="context-row">
+    <div class="notes-card"><h3>Team notes &amp; updates</h3>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">May 2025</span><span class="note-tag blocker">Blocker</span></div><div class="note-body">2 legacy tickets re-opened due to upstream Salesforce data changes. Root cause under investigation — involves mapping discrepancy in custom fields.</div></div>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">May 2025</span><span class="note-tag win">Win</span></div><div class="note-body">Automation rate crossed the 60% target for the first time. New Zapier workflows cover billing reconciliation and onboarding task creation.</div></div>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">Apr 2025</span><span class="note-tag update">Update</span></div><div class="note-body">SLA performance recovered after April dip — process documentation update resolved recurring bottleneck in data validation step.</div></div>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">Mar 2025</span><span class="note-tag win">Win</span></div><div class="note-body">Q1 data audit completed — zero critical errors found across all participant records.</div></div>
+    </div>
+    <div class="action-card"><h3>Open action items</h3>
+      <div class="action-item"><div class="action-dot risk"></div><div><div class="action-text">Resolve 2 legacy Salesforce tickets; escalate if unresolved</div><div class="action-meta">Alex C. · Due June 8</div></div></div>
+      <div class="action-item"><div class="action-dot warn"></div><div><div class="action-text">Review SLA miss — identify delay-causing processes</div><div class="action-meta">Alex C. · Due June 12</div></div></div>
+      <div class="action-item"><div class="action-dot ok"></div><div><div class="action-text">Complete Q2 data audit</div><div class="action-meta">Nadia B. · Due June 20</div></div></div>
+      <div class="action-item"><div class="action-dot ok"></div><div><div class="action-text">Map 3 manual processes for Q3 automation sprint</div><div class="action-meta">Nadia B. · Due June 30</div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ FINANCE ══════════════════ -->
+<section class="view" id="view-finance">
+  <div class="team-header-band" style="background:var(--finance)">
+    <div><h2>Finance & Billing</h2><p>Budget stewardship, billing operations, grant compliance, and financial health of R2H.</p></div>
+    <div class="band-stats">
+      <div class="band-stat"><div class="bsv" id="f-hl-bud">87%</div><div class="bsl">Budget util.</div></div>
+      <div class="band-stat"><div class="bsv">3 / 6</div><div class="bsl">On target</div></div>
+      <div class="band-stat"><div class="bsv" id="f-hl-recv">$12k</div><div class="bsl">Receivables</div></div>
+      <button class="back-btn" onclick="navigate('overview',document.querySelector('[data-view=overview]'))">← Overview</button>
+    </div>
+  </div>
+  <div class="health-row">
+    <div class="health-item"><div class="health-dot green"></div><div class="health-text"><strong>Budget util.</strong><span>87% — in range</span></div></div>
+    <div class="health-item"><div class="health-dot amber"></div><div class="health-text"><strong>Invoice timing</strong><span>91% — target ≥ 95%</span></div></div>
+    <div class="health-item"><div class="health-dot amber"></div><div class="health-text"><strong>Receivables</strong><span>$12k — target ≤ $8k</span></div></div>
+    <div class="health-item"><div class="health-dot green"></div><div class="health-text"><strong>Grant reporting</strong><span>100% compliant</span></div></div>
+  </div>
+  <div class="detail-kpi-grid">
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Budget Utilization Rate</div><div class="dkc-owner">Owner: Dana W.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="f-budget">87%</div><span class="dkc-change down">↓ -3%</span></div>
+      <div class="dkc-target">Target: <strong>80–95%</strong> · Prior: 90%</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:87%;background:var(--finance)"></div><div class="tl-marker" style="left:80%"><div class="tl-marker-label">Min 80%</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">84.6%</span><span class="pace-badge ok">In range</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Review Q2 underspend categories by June 15 — reallocate if needed.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Invoices Processed On Time</div><div class="dkc-owner">Owner: Dana W.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="f-invoices">91%</div><span class="dkc-change flat">→ Same</span></div>
+      <div class="dkc-target">Target: <strong>≥ 95%</strong> · Prior: 91%</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:91%;background:#d97706"></div><div class="tl-marker" style="left:95%"><div class="tl-marker-label">Target 95%</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">90.4%</span><span class="pace-badge risk">Below target</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-blocker">Blocker: 3 invoices delayed 2 months running due to vendor approval cycle. Escalated to COO.</div><div class="dkc-next">Next step: Implement new 2-day approval SLA for standard vendor invoices by July 1.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Outstanding Receivables</div><div class="dkc-owner">Owner: Chris L.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="f-recv">$12,000</div><span class="dkc-change down">↓ +$2k</span></div>
+      <div class="dkc-target">Target: <strong>≤ $8,000</strong> · Prior: $10k</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:60%;background:#d97706"></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">$8,600</span><span class="pace-badge warn">Watch</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-blocker">Blocker: 2 accounts past 60 days — $7,400 of the $12k total.</div><div class="dkc-next">Next step: Phone follow-up with both accounts by June 6. Issue formal notice if unresolved.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Grant Reporting Compliance</div><div class="dkc-owner">Owner: Chris L.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="f-grants">100%</div><span class="dkc-change flat">→ Holding</span></div>
+      <div class="dkc-target">Target: <strong>100%</strong> · Prior: 100%</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:100%;background:var(--finance)"></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Rate</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">100%</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Submit Q2 interim report to 2 funders by June 30.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Month-End Close Time</div><div class="dkc-owner">Owner: Dana W.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="f-close">5 days</div><span class="dkc-change up">↑ -1d</span></div>
+      <div class="dkc-target">Target: <strong>≤ 7 days</strong> · Prior: 6 days</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:50%;background:var(--finance)"></div><div class="tl-marker" style="left:70%"><div class="tl-marker-label">Target 7d</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">5.8 days</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Document month-end close playbook for knowledge transfer.</div></div>
+    </div>
+    <div class="detail-kpi-card">
+      <div class="dkc-top"><div class="dkc-label">Expense Report Cycle Time</div><div class="dkc-owner">Owner: Chris L.</div></div>
+      <div class="dkc-val-row"><div class="dkc-value" data-key="f-expense">3.2 days</div><span class="dkc-change up">↑ -0.9d</span></div>
+      <div class="dkc-target">Target: <strong>≤ 5 days</strong> · Prior: 4.1 days</div>
+      <div class="tl-track" style="margin-top:8px"><div class="tl-fill" style="width:36%;background:var(--finance)"></div><div class="tl-marker" style="left:50%"><div class="tl-marker-label">Target 5d</div></div></div>
+      <div class="dkc-ytd"><span class="dkc-ytd-lbl">YTD Avg</span><div class="dkc-ytd-right"><span class="dkc-ytd-val">4.6 days</span><span class="pace-badge ok">On pace</span></div></div>
+      <div class="dkc-notes"><button class="dkc-toggle" onclick="toggleNote(this)">▸ View notes &amp; next steps</button><div class="dkc-next">Next step: Evaluate Expensify integration to further reduce to ≤ 2 days.</div></div>
+    </div>
+  </div>
+  <div class="charts-row">
+    <div class="chart-card"><h3 id="f-ch1-title">Budget utilization — 5-month trend</h3><div class="chart-wrap"><canvas id="ch-f-budget"></canvas></div></div>
+    <div class="chart-card"><h3 id="f-ch2-title">Outstanding receivables — 5-month trend</h3><div class="chart-wrap"><canvas id="ch-f-recv"></canvas></div></div>
+    <div class="chart-card"><h3 id="f-ch3-title">Invoices on time — 5-month trend</h3><div class="chart-wrap"><canvas id="ch-f-inv"></canvas></div></div>
+  </div>
+  <div class="context-row">
+    <div class="notes-card"><h3>Team notes &amp; updates</h3>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">May 2025</span><span class="note-tag blocker">Blocker</span></div><div class="note-body">Outstanding receivables increased — 2 accounts past 60 days, representing $7,400. Follow-up calls scheduled for first week of June. COO notified.</div></div>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">May 2025</span><span class="note-tag update">Update</span></div><div class="note-body">Invoice timing still lagging — vendor approval cycle is the primary cause. New 2-day SLA policy drafted, pending COO sign-off for July implementation.</div></div>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">Apr 2025</span><span class="note-tag win">Win</span></div><div class="note-body">Q1 grant reports submitted to 3 funders — all accepted without revision. One funder noted report quality as exemplary.</div></div>
+      <div class="note-entry"><div class="note-meta"><span class="note-date">Mar 2025</span><span class="note-tag win">Win</span></div><div class="note-body">New expense reporting workflow implemented — cycle time dropped from 6.2 to 4.1 days. Staff adoption at 94%.</div></div>
+    </div>
+    <div class="action-card"><h3>Open action items</h3>
+      <div class="action-item"><div class="action-dot risk"></div><div><div class="action-text">Follow up with 2 accounts 60+ days outstanding ($7,400)</div><div class="action-meta">Chris L. · Due June 6</div></div></div>
+      <div class="action-item"><div class="action-dot warn"></div><div><div class="action-text">Finalize invoice approval SLA policy for COO sign-off</div><div class="action-meta">Dana W. · Due June 15</div></div></div>
+      <div class="action-item"><div class="action-dot ok"></div><div><div class="action-text">Review Q2 underspend categories; reallocate if needed</div><div class="action-meta">Dana W. · Due June 15</div></div></div>
+      <div class="action-item"><div class="action-dot ok"></div><div><div class="action-text">Submit Q2 interim grant reports to 2 funders</div><div class="action-meta">Chris L. · Due June 30</div></div></div>
+    </div>
+  </div>
+</section>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /shell -->
+
+<script>
+// ── Data store ──────────────────────────────────────────────
+const MONTHS_LABELS = ['Jan','Feb','Mar','Apr','May','Jun'];
+const QTR_LABELS = ['Q1','Q2','Q3','Q4'];
+
+// Monthly data (index 0=Jan … 5=Jun)
+const DATA = {
+  monthly: {
+    'p-retention':  [90,91,92,92,94,95],
+    'p-ttf':        [38,35,34,32,28,26],
+    'p-training':   [82,84,86,88,88,91],
+    'p-headcount':  [1,1,2,2,3,2],
+    'p-enps':       [28,30,33,35,42,44],
+    'p-onboard':    [100,100,100,100,100,100],
+    'm-reach':      [1800,2100,2400,2712,3200,3580],
+    'm-open':       [30,32,33,36,41,43],
+    'm-content':    [7,8,9,9,12,11],
+    'm-press':      [5,6,8,7,7,10],
+    'm-web':        [1200,1350,1480,1610,1840,2050],
+    'm-email':      [45,52,58,61,87,74],
+    'd-accuracy':   [97.8,98.0,98.3,98.5,98.5,98.7],
+    'd-sla':        [92,93,95,94,96,97],
+    'd-reports':    [96,96,98,96,100,100],
+    'd-tickets':    [1,2,1,2,4,2],
+    'd-uptime':     [99.5,99.7,99.8,99.8,99.9,99.9],
+    'd-auto':       [50,54,56,58,62,64],
+    'f-budget':     [78,82,88,90,87,89],
+    'f-invoices':   [88,90,92,91,91,94],
+    'f-recv':       [5000,6000,8000,10000,12000,9500],
+    'f-grants':     [100,100,100,100,100,100],
+    'f-close':      [8,7,7,6,5,5],
+    'f-expense':    [6.2,5.8,5.2,4.1,3.2,3.0],
+    // overview spotlight
+    'ov-people':    [90,91,92,92,94,95],
+    'ov-mkt':       [1800,2100,2400,2712,3200,3580],
+    'ov-data':      [97.8,98.0,98.3,98.5,98.5,98.7],
+    'ov-fin':       [78,82,88,90,87,89],
+  }
+};
+
+// Quarter averages (Q1=Jan-Mar indices 0-2, Q2=Apr-Jun indices 3-5)
+function qAvg(arr, q) {
+  const slices = { 1:[0,1,2], 2:[3,4,5], 3:[], 4:[] };
+  const idxs = slices[q];
+  if (!idxs || idxs.length === 0) return null;
+  const vals = idxs.map(i => arr[i]).filter(v => v !== undefined);
+  return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
+}
+
+// Format helpers
+function fmt(key, val) {
+  if (val === null) return '—';
+  if (key.includes('recv')) return '$' + Math.round(val/1000) + 'k';
+  if (key.includes('ttf') || key.includes('close') || key.includes('expense')) return val.toFixed(1).replace('.0','') + (key.includes('ttf')?'d':' days');
+  if (key.includes('headcount') || key.includes('tickets') || key.includes('press') || key.includes('content') || key.includes('enps')) return (val >= 0 && key.includes('enps') ? '+' : '') + Math.round(val);
+  if (key.includes('reach') || key.includes('web') || key.includes('email')) {
+    const r = Math.round(val);
+    if (key === 'ov-mkt' || key === 'm-reach') return r >= 1000 ? (r/1000).toFixed(1).replace('.0','')+'k' : r;
+    if (key.includes('email')) return '+' + r;
+    return r >= 1000 ? (r/1000).toFixed(1).replace('.0','')+'k' : r;
+  }
+  return Math.round(val*10)/10 + '%';
+}
+
+// State
+let currentMode = 'month'; // 'month' | 'quarter'
+let currentMonth = 5;      // 0-indexed, June
+let currentQtr = 1;        // 1-indexed
+let chartsBuilt = {};
+
+// ── Period selector logic ────────────────────────────────────
+document.querySelectorAll('.mo-btn:not(.future)').forEach(btn => {
+  btn.addEventListener('click', () => {
+    currentMode = 'month';
+    currentMonth = +btn.dataset.mo;
+    applyMonthUI();
+    refreshAllValues();
+    rebuildCharts();
+  });
+});
+
+document.querySelectorAll('.qtr-btn:not(.future)').forEach(btn => {
+  btn.addEventListener('click', () => {
+    currentMode = 'quarter';
+    currentQtr = +btn.dataset.qtr;
+    applyQtrUI();
+    refreshAllValues();
+    rebuildCharts();
+  });
+});
+
+function applyMonthUI() {
+  document.querySelectorAll('.mo-btn').forEach(b => b.classList.remove('active','qtr-active'));
+  document.querySelectorAll('.qtr-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.mo-btn[data-mo="${currentMonth}"]`).classList.add('active');
+  const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const label = names[currentMonth] + ' 2026';
+  document.getElementById('sb-period').textContent = label;
+  document.getElementById('ov-subtitle').textContent = 'Monthly KPI snapshot across all STO functions — ' + label;
+}
+
+function applyQtrUI() {
+  document.querySelectorAll('.mo-btn').forEach(b => b.classList.remove('active','qtr-active'));
+  document.querySelectorAll('.qtr-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.qtr-btn[data-qtr="${currentQtr}"]`).classList.add('active');
+  // highlight the months in this quarter
+  const moRanges = { 1:[0,1,2], 2:[3,4,5], 3:[6,7,8], 4:[9,10,11] };
+  moRanges[currentQtr].forEach(m => {
+    const btn = document.querySelector(`.mo-btn[data-mo="${m}"]`);
+    if (btn && !btn.classList.contains('future')) btn.classList.add('qtr-active');
+  });
+  const label = 'Q' + currentQtr + ' 2026';
+  document.getElementById('sb-period').textContent = label;
+  document.getElementById('ov-subtitle').textContent = 'Quarterly KPI snapshot across all STO functions — ' + label + ' (avg)';
+}
+
+function getVal(key) {
+  const arr = DATA.monthly[key];
+  if (!arr) return null;
+  if (currentMode === 'month') return arr[currentMonth];
+  return qAvg(arr, currentQtr);
+}
+
+function refreshAllValues() {
+  // KPI cards on detail pages
+  document.querySelectorAll('[data-key]').forEach(el => {
+    const key = el.dataset.key;
+    const v = getVal(key);
+    el.textContent = fmt(key, v);
+  });
+  // Overview spotlight cards
+  const ovPeople = getVal('ov-people'); document.getElementById('ov-people-val').textContent = fmt('ov-people', ovPeople);
+  const ovMkt = getVal('ov-mkt');       document.getElementById('ov-mkt-val').textContent = fmt('ov-mkt', ovMkt);
+  const ovData = getVal('ov-data');     document.getElementById('ov-data-val').textContent = fmt('ov-data', ovData);
+  const ovFin = getVal('ov-fin');       document.getElementById('ov-fin-val').textContent = fmt('ov-fin', ovFin);
+  // Overview deltas
+  if (currentMode === 'quarter') {
+    document.getElementById('ov-people-delta').textContent = 'Q' + currentQtr + ' avg';
+    document.getElementById('ov-mkt-delta').textContent = 'Q' + currentQtr + ' avg';
+    document.getElementById('ov-data-delta').textContent = 'Q' + currentQtr + ' avg';
+    document.getElementById('ov-fin-delta').textContent = 'Q' + currentQtr + ' avg';
+    ['ov-people-delta','ov-mkt-delta','ov-data-delta','ov-fin-delta'].forEach(id => {
+      const el = document.getElementById(id);
+      el.className = 'stat-delta flat';
+    });
+  } else {
+    document.getElementById('ov-people-delta').textContent = '↑ +1% vs May'; document.getElementById('ov-people-delta').className = 'stat-delta up';
+    document.getElementById('ov-mkt-delta').textContent = '↑ +12% vs May';   document.getElementById('ov-mkt-delta').className = 'stat-delta up';
+    document.getElementById('ov-data-delta').textContent = '↑ +0.2% vs May'; document.getElementById('ov-data-delta').className = 'stat-delta up';
+    document.getElementById('ov-fin-delta').textContent = '↑ +2% vs May';    document.getElementById('ov-fin-delta').className = 'stat-delta up';
+  }
+  // Band stat headlines
+  const pRet = getVal('p-retention'); if (document.getElementById('p-hl-ret')) document.getElementById('p-hl-ret').textContent = fmt('p-retention', pRet);
+  const pEnps = getVal('p-enps');     if (document.getElementById('p-hl-enps')) document.getElementById('p-hl-enps').textContent = fmt('p-enps', pEnps);
+  const mReach = getVal('m-reach');   if (document.getElementById('m-hl-reach')) document.getElementById('m-hl-reach').textContent = fmt('ov-mkt', mReach);
+  const mOpen = getVal('m-open');     if (document.getElementById('m-hl-open')) document.getElementById('m-hl-open').textContent = fmt('m-open', mOpen);
+  const dAcc = getVal('d-accuracy');  if (document.getElementById('d-hl-acc')) document.getElementById('d-hl-acc').textContent = fmt('d-accuracy', dAcc);
+  const dTix = getVal('d-tickets');   if (document.getElementById('d-hl-tix')) document.getElementById('d-hl-tix').textContent = fmt('d-tickets', dTix);
+  const fBud = getVal('f-budget');    if (document.getElementById('f-hl-bud')) document.getElementById('f-hl-bud').textContent = fmt('f-budget', fBud);
+  const fRecv = getVal('f-recv');     if (document.getElementById('f-hl-recv')) document.getElementById('f-hl-recv').textContent = fmt('f-recv', fRecv);
+}
+
+// ── Charts ──────────────────────────────────────────────────
+function getChartData(key) {
+  const arr = DATA.monthly[key];
+  if (currentMode === 'month') {
+    return { labels: MONTHS_LABELS, data: arr.slice(0, 6) };
+  } else {
+    // quarterly averages for all 4 quarters (null if no data)
+    const qData = [1,2,3,4].map(q => qAvg(arr, q));
+    return { labels: QTR_LABELS, data: qData };
+  }
+}
+
+function buildChart(canvasId, key, type, color, yMin, yMax, suffix) {
+  const ctx = document.getElementById(canvasId);
+  if (!ctx) return null;
+  const { labels, data } = getChartData(key);
+  const ticks = suffix ? { callback: v => v === null ? '' : v + suffix } : {};
+  return new Chart(ctx, {
+    type,
+    data: {
+      labels,
+      datasets: [{
+        data,
+        borderColor: color,
+        backgroundColor: color + (type === 'line' ? '18' : '28'),
+        fill: type === 'line',
+        tension: 0.4,
+        pointBackgroundColor: color,
+        pointRadius: 4,
+        borderWidth: 2,
+        borderRadius: type === 'bar' ? 4 : 0,
+        spanGaps: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { family: "'DM Sans',sans-serif", size: 11 }, color: '#8a8680' } },
+        y: { min: yMin, max: yMax, grid: { color: '#ede9e4' }, ticks: { font: { family: "'DM Sans',sans-serif", size: 11 }, color: '#8a8680', ...ticks } }
+      }
+    }
+  });
+}
+
+const CHART_DEFS = {
+  people:    [
+    { id:'ch-p-retention', key:'p-retention', type:'line', color:'#2D6A4F', yMin:85, yMax:100, suffix:'%', titleId:'p-ch1-title', titleBase:'Retention' },
+    { id:'ch-p-ttf',       key:'p-ttf',       type:'line', color:'#2D6A4F', yMin:20, yMax:45,  suffix:null, titleId:'p-ch2-title', titleBase:'Time to fill' },
+    { id:'ch-p-enps',      key:'p-enps',      type:'bar',  color:'#2D6A4F', yMin:0,  yMax:55,  suffix:null, titleId:'p-ch3-title', titleBase:'eNPS' },
+  ],
+  marketing: [
+    { id:'ch-m-reach',   key:'m-reach',   type:'bar',  color:'#8B4513', yMin:null, yMax:null, suffix:null, titleId:'m-ch1-title', titleBase:'Social reach' },
+    { id:'ch-m-open',    key:'m-open',    type:'line', color:'#8B4513', yMin:25, yMax:50,   suffix:'%',  titleId:'m-ch2-title', titleBase:'Newsletter open rate' },
+    { id:'ch-m-content', key:'m-content', type:'bar',  color:'#8B4513', yMin:0,  yMax:15,   suffix:null, titleId:'m-ch3-title', titleBase:'Content published' },
+  ],
+  dataops:   [
+    { id:'ch-d-accuracy', key:'d-accuracy', type:'line', color:'#1a3a6e', yMin:96, yMax:100, suffix:'%',  titleId:'d-ch1-title', titleBase:'Data accuracy' },
+    { id:'ch-d-sla',      key:'d-sla',      type:'line', color:'#1a3a6e', yMin:88, yMax:100, suffix:'%',  titleId:'d-ch2-title', titleBase:'SLA compliance' },
+    { id:'ch-d-tickets',  key:'d-tickets',  type:'bar',  color:'#6b9fd4', yMin:0,  yMax:6,   suffix:null, titleId:'d-ch3-title', titleBase:'Open tickets' },
+  ],
+  finance:   [
+    { id:'ch-f-budget', key:'f-budget', type:'bar',  color:'#6b3fa0', yMin:60, yMax:100,   suffix:'%',  titleId:'f-ch1-title', titleBase:'Budget utilization' },
+    { id:'ch-f-recv',   key:'f-recv',   type:'line', color:'#6b3fa0', yMin:0,  yMax:15000, suffix:null, titleId:'f-ch2-title', titleBase:'Outstanding receivables' },
+    { id:'ch-f-inv',    key:'f-inv' ,   type:'line', color:'#6b3fa0', yMin:80, yMax:100,   suffix:'%',  titleId:'f-ch3-title', titleBase:'Invoices on time' },
+  ],
+};
+// remap finance invoices key
+DATA.monthly['f-inv'] = DATA.monthly['f-invoices'];
+
+let chartInstances = {};
+
+function initCharts(view) {
+  const defs = CHART_DEFS[view]; if (!defs) return;
+  if (!chartsBuilt[view]) {
+    chartsBuilt[view] = true;
+    defs.forEach(d => {
+      chartInstances[d.id] = buildChart(d.id, d.key, d.type, d.color, d.yMin, d.yMax, d.suffix);
+      updateChartTitle(d);
+    });
+  }
+}
+
+function rebuildCharts() {
+  const suffix = currentMode === 'quarter' ? '— quarterly avg' : '— 5-month trend';
+  Object.keys(CHART_DEFS).forEach(view => {
+    if (!chartsBuilt[view]) return;
+    CHART_DEFS[view].forEach(d => {
+      const inst = chartInstances[d.id]; if (!inst) return;
+      const { labels, data } = getChartData(d.key);
+      inst.data.labels = labels;
+      inst.data.datasets[0].data = data;
+      inst.update();
+      updateChartTitle(d);
+    });
+  });
+}
+
+function updateChartTitle(d) {
+  const el = document.getElementById(d.titleId); if (!el) return;
+  const s = currentMode === 'quarter' ? '— quarterly avg' : '— 5-month trend';
+  el.textContent = d.titleBase + ' ' + s;
+}
+
+// ── Navigation ───────────────────────────────────────────────
+function navigate(viewId, triggerEl) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const view = document.getElementById('view-' + viewId);
+  if (view) view.classList.add('active');
+  const navBtn = document.querySelector(`.nav-item[data-view="${viewId}"]`);
+  if (navBtn) navBtn.classList.add('active');
+  const titles = { overview:'STO Dashboard', people:'People Operations', marketing:'Marketing & Communications', dataops:'Data & Operations', finance:'Finance & Billing' };
+  document.getElementById('topbar-title').textContent = titles[viewId] || 'STO Dashboard';
+  initCharts(viewId);
+  window.scrollTo(0, 0);
+}
+
+function toggleNote(btn) {
+  const card = btn.closest('.dkc-notes');
+  const blocker = card.querySelector('.dkc-blocker');
+  const next = card.querySelector('.dkc-next');
+  const opening = btn.textContent.startsWith('▸');
+  btn.textContent = btn.textContent.replace(opening ? '▸' : '▾', opening ? '▾' : '▸');
+  if (blocker) blocker.classList.toggle('visible', opening);
+  if (next) next.classList.toggle('visible', opening);
+}
+
+// ── Init ────────────────────────────────────────────────────
+applyMonthUI();
+refreshAllValues();
+</script>
+</body>
+</html>
